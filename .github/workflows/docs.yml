@@ -9,6 +9,10 @@ on:
 permissions:
   contents: write
 
+env:
+  # Canonical host (monsunic/monsunic.github.io renames here)
+  HOST_REPO: Monsun-Intelligence/Monsun-Intelligence.github.io
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -53,17 +57,57 @@ jobs:
           git diff --cached --quiet || git commit -m "Redirect labs.monsun.io to monsun.io/labs"
           git push origin HEAD:gh-pages --force
 
-      # secrets.* cannot be used in step if: — gate inside the script instead
+      # Prefer short-lived GitHub App installation token; fall back to PAT.
+      # Empty App secrets make this step fail — continue-on-error allows PAT fallback.
+      - name: Create GitHub App token
+        id: app-token
+        continue-on-error: true
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.LABS_DEPLOY_APP_ID }}
+          private-key: ${{ secrets.LABS_DEPLOY_APP_PRIVATE_KEY }}
+          owner: Monsun-Intelligence
+          repositories: Monsun-Intelligence.github.io
+
       - name: Trigger monsun.io/labs deploy
         env:
-          GH_TOKEN: ${{ secrets.MONSUNIC_DEPLOY_TOKEN }}
+          APP_TOKEN: ${{ steps.app-token.outputs.token }}
+          PAT_TOKEN: ${{ secrets.MONSUNIC_DEPLOY_TOKEN }}
+          LABS_SHA: ${{ github.sha }}
+          LABS_REPO: ${{ github.repository }}
+          HOST_REPO: ${{ env.HOST_REPO }}
         run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "Skipping: MONSUNIC_DEPLOY_TOKEN not set"
-            exit 0
+          set -euo pipefail
+
+          TOKEN=""
+          AUTH_MODE=""
+          if [ -n "${APP_TOKEN:-}" ]; then
+            TOKEN="$APP_TOKEN"
+            AUTH_MODE="github-app"
+          elif [ -n "${PAT_TOKEN:-}" ]; then
+            TOKEN="$PAT_TOKEN"
+            AUTH_MODE="pat"
+          else
+            echo "::error::No deploy credential configured."
+            echo "Set either:"
+            echo "  - secrets.LABS_DEPLOY_APP_ID + secrets.LABS_DEPLOY_APP_PRIVATE_KEY (preferred GitHub App), or"
+            echo "  - secrets.MONSUNIC_DEPLOY_TOKEN (fine-grained PAT with Contents: Read and write on the host repo)"
+            echo "See docs/deploy-automation.md"
+            exit 1
           fi
+
+          echo "Triggering host deploy via ${AUTH_MODE} → ${HOST_REPO} (labs_sha=${LABS_SHA})"
+
+          # repository_dispatch keeps the existing host workflow contract.
+          # client_payload lets the host pin the Labs commit that was just built.
           curl -fsSL -X POST \
-            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Authorization: Bearer ${TOKEN}" \
             -H "Accept: application/vnd.github+json" \
-            https://api.github.com/repos/monsunic/monsunic.github.io/dispatches \
-            -d '{"event_type":"labs-updated"}'
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${HOST_REPO}/dispatches" \
+            -d "$(jq -cn \
+              --arg sha "$LABS_SHA" \
+              --arg repo "$LABS_REPO" \
+              '{event_type:"labs-updated", client_payload:{labs_sha:$sha, labs_repo:$repo}}')"
+
+          echo "Dispatched labs-updated to ${HOST_REPO}"

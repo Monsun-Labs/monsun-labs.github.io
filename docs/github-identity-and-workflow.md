@@ -52,3 +52,5 @@ gh auth switch --user tyorus
 ## Related policy
 
 Tutorial source repos such as `monsun-labs/extract-point` use **Policy A** (developer monsunic; review/merge tyorus). See that repository’s `GITHUB_WORKFLOW.md`.
+
+Live publish to https://monsun.io/labs/ is documented in [`deploy-automation.md`](deploy-automation.md) (GitHub App or PAT → host `labs-updated` dispatch).

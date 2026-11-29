@@ -76,6 +76,7 @@ extra_css = ["stylesheets/home.css"]
 # Keep repository-ops policy docs out of the public site build.
 exclude_docs = """
 /github-identity-and-workflow.md
+/deploy-automation.md
 """
 
 # With the `extra_javascript` option you can add your own JavaScript to your
