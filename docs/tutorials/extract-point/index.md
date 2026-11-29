@@ -1,13 +1,13 @@
 ---
-
-## icon: lucide/crosshair
+icon: lucide/crosshair
+---
 
 # Extracting Point Time Series from ERA5
 
 Learn how to extract wave and wind parameters at a specific location using Python, xarray, and Dask, without unnecessarily loading an entire gridded dataset into memory.
 
-![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)
- 
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/monsun-labs/extract-point/blob/main/notebooks/extract_point.ipynb)
+&nbsp;
 [View on GitHub :fontawesome-brands-github:](https://github.com/monsun-labs/extract-point){ .md-button }
 
 ---
@@ -18,13 +18,13 @@ Imagine you need hourly significant wave height (Hs), peak wave period (Tp), and
 
 Your source data is ERA5, which provides these variables as gridded datasets covering a much larger area. Instead of a simple table containing observations at your location, you're working with multidimensional arrays containing latitude, longitude, and time dimensions.
 
-For a decade of hourly data, even a relatively small extraction task can involve several gigabytes of data. That longer archive is the motivating scenario, the notebook itself runs on a **2024** sample file (~118 MB) so you can follow every step without a multi-GB download.
+For a decade of hourly data, even a relatively small extraction task can involve several gigabytes of data. That longer archive is the motivating scenario — the notebook itself runs on a **2024** sample file (~118 MB) so you can follow every step without a multi-GB download.
 
 But you only need the time series at one location.
 
 This is where the way you access the dataset becomes important. Loading an entire variable into memory before selecting a location can be unnecessarily expensive, particularly when working with multiple years of data.
 
-Selecting one grid cell is a tiny fraction of the spatial field (on the order of 0.0001% of cells for a single variable on a global grid). That illustrates the *selection* problem, it does **not** mean only 0.0001% of the physical file bytes are necessarily read. NetCDF chunking and compression affect actual disk I/O.
+Selecting one grid cell is a tiny fraction of the spatial field (on the order of 0.0001% of cells for a single variable on a global grid). That illustrates the *selection* problem — it does **not** mean only 0.0001% of the physical file bytes are necessarily read. NetCDF chunking and compression affect actual disk I/O.
 
 In this tutorial, we'll explore several approaches to point extraction using xarray, starting with a straightforward method and gradually introducing lazy loading, Dask, and spatial interpolation.
 
