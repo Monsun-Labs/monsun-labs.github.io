@@ -28,8 +28,11 @@ jobs:
       - name: Install Zensical
         run: pip install zensical
 
-      - name: Build documentation
-        run: zensical build --clean
+      - name: Build documentation (EN + ID)
+        run: python scripts/build_site.py
+
+      - name: Verify bilingual outputs
+        run: python -m unittest tests.test_i18n_build -v
 
       - name: Deploy labs.monsun.io redirect to monsun.io/labs
         run: |

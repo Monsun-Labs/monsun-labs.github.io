@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{# Replace root-only alternate hreflang with per-page reciprocal links.
+   config.extra.i18n_paths lists URL keys that have a published ID peer
+   (translated or stub). Missing peers omit hreflang="id". #}
+{% block site_meta %}
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  {% if page.meta and page.meta.description %}
+    <meta name="description" content="{{ page.meta.description | e }}">
+  {% elif config.site_description %}
+    <meta name="description" content="{{ config.site_description | e }}">
+  {% endif %}
+  {% if page.meta and page.meta.author %}
+    <meta name="author" content="{{ page.meta.author }}">
+  {% elif config.site_author %}
+    <meta name="author" content="{{ config.site_author }}">
+  {% endif %}
+  {% if page.canonical_url %}
+    <link rel="canonical" href="{{ page.canonical_url }}">
+  {% endif %}
+  {% if page.previous_page %}
+    <link rel="prev" href="{{ page.previous_page.url | url }}">
+  {% endif %}
+  {% if page.next_page %}
+    <link rel="next" href="{{ page.next_page.url | url }}">
+  {% endif %}
+  {% set en_root = "https://monsun.io/labs/" %}
+  {% set id_root = "https://monsun.io/labs/id/" %}
+  {% set page_path = page.url | default("", true) %}
+  {% set en_href = en_root ~ page_path %}
+  {% set id_href = id_root ~ page_path %}
+  {% set i18n_paths = config.extra.i18n_paths | d([], true) %}
+  <link rel="alternate" href="{{ en_href }}" hreflang="en">
+  {% if page_path in i18n_paths %}
+    <link rel="alternate" href="{{ id_href }}" hreflang="id">
+  {% endif %}
+  <link rel="alternate" href="{{ en_href }}" hreflang="x-default">
+  {% set href = config.theme.favicon | d("assets/images/favicon.png") %}
+  <link rel="icon" href="{{ href | url }}">
+  <meta name="generator" content="{{ generator }}">
+{% endblock %}

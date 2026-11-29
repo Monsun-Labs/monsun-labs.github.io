@@ -5,3 +5,6 @@ __pycache__/
 .ipynb_checkpoints/
 .DS_Store
 .env
+
+# Synced from docs/**/media/ by scripts/build_site.py — do not commit duplicates
+docs-id/**/media/

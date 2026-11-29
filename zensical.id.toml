@@ -1,0 +1,97 @@
+# Monsun Labs — Bahasa Indonesia build
+# Built into site/id/ after the English build. See scripts/build_site.py.
+
+[project]
+site_name = "Monsun Labs"
+site_description = "Pelajari analitik metocean dari data terbuka. Gratis selamanya."
+site_author = "Monsun Labs"
+site_url = "https://monsun.io/labs/id/"
+docs_dir = "docs-id"
+site_dir = "site/id"
+
+repo_url = "https://github.com/monsun-labs/monsun-labs.github.io"
+repo_name = "GitHub"
+edit_uri = "edit/main/docs-id/"
+
+copyright = """
+Copyright &copy; 2026 Monsun Labs. Kode: <a href=\"https://github.com/monsun-labs/monsun-labs.github.io/blob/main/LICENSE\">MIT</a>. Konten: <a href=\"LICENSE-CONTENT/\">CC-BY 4.0</a>.
+"""
+
+nav = [
+    { "Beranda" = "index.md" },
+    { "Tutorial" = [
+        "tutorials/index.md",
+        { "Ekstraksi Titik" = "tutorials/extract-point/index.md" },
+    ]},
+    { "Tumpukan Data Terbuka" = [
+        "open-data/index.md"
+    ]},
+    { "Komunitas" = [
+        "community/index.md"
+    ]}
+]
+
+extra_css = ["stylesheets/home.css"]
+extra_javascript = ["javascripts/language-switch.js"]
+
+[project.theme]
+custom_dir = "overrides"
+language = "id"
+
+features = [
+    "announce.dismiss",
+    "content.action.edit",
+    "content.code.annotate",
+    "content.code.copy",
+    "content.code.select",
+    "content.footnote.tooltips",
+    "content.tabs.link",
+    "content.tooltips",
+    "navigation.footer",
+    "navigation.indexes",
+    "navigation.instant",
+    "navigation.instant.progress",
+    "navigation.instant.prefetch",
+    "navigation.path",
+    "navigation.prune",
+    "navigation.tabs",
+    "navigation.tabs.sticky",
+    "navigation.top",
+    "navigation.path",
+    "navigation.tracking",
+    "search.highlight",
+    "toc.follow",
+]
+
+[[project.theme.palette]]
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Beralih ke mode gelap"
+
+[[project.theme.palette]]
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Beralih ke mode terang"
+
+[project.extra]
+i18n_paths = [
+  "",
+  "tutorials/",
+  "tutorials/extract-point/",
+  "tutorials/extract-point/body/",
+  "open-data/",
+  "community/",
+  "LICENSE-CONTENT/",
+]
+alternate = [
+  { name = "English", link = "https://monsun.io/labs/", lang = "en" },
+  { name = "Bahasa Indonesia", link = "https://monsun.io/labs/id/", lang = "id" },
+]
+
+[[project.extra.social]]
+icon = "fontawesome/brands/github"
+link = "https://github.com/monsun-labs"
+
+[[project.extra.social]]
+icon = "fontawesome/brands/linkedin"
+link = "https://www.linkedin.com/company/monsunic"

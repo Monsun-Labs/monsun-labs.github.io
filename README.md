@@ -19,19 +19,23 @@ Tutorial notebooks, sample data, and pinned dependencies live in **each tutorial
 
 ```bash
 pip install zensical
-zensical serve          # preview at http://127.0.0.1:8000
-zensical build --clean  # output to site/
+zensical serve          # English preview at http://127.0.0.1:8000
+python scripts/build_site.py   # English → site/, Indonesian → site/id/
 ```
+
+Languages: English at https://monsun.io/labs/ (default); Bahasa Indonesia at https://monsun.io/labs/id/. See [I18N.md](I18N.md).
 
 ## Repository structure
 
 ```
-docs/
-  index.md              Home page
-  tutorials/            Thin landing pages → link to tutorial repos
-  open-data/            Open data stack reference
-  community/            Contributing
+docs/                   English sources
+docs-id/                Bahasa Indonesia sources
+zensical.toml           English build
+zensical.id.toml        Indonesian build
+scripts/build_site.py   Dual-language orchestrator
+translation-inventory.yaml
 DATA_SOURCES.md         Open-data policy and access notes
+I18N.md                 Translation workflow
 ```
 
 ## Publish checklist
