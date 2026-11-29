@@ -1,49 +1,45 @@
 ---
-icon: lucide/crosshair
----
 
-# Point Extraction
+## icon: lucide/crosshair
 
-Extract Hs, Tp, and wind speed at any location from ERA5 — reading 0.0001% of the data, not 100%.
+# Extracting Point Time Series from ERA5
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/monsun-labs/extract-point/blob/main/notebooks/extract_point.ipynb)
-&nbsp;
+Learn how to extract wave and wind parameters at a specific location using Python, xarray, and Dask, without unnecessarily loading an entire gridded dataset into memory.
+
+![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)
+ 
 [View on GitHub :fontawesome-brands-github:](https://github.com/monsun-labs/extract-point){ .md-button }
 
 ---
 
 ## The problem
 
-You need Hs, Tp, and wind speed at one offshore platform.
-**4°N, 108°E. Natuna Sea. A full year of hourly data — and the same pattern scales to multi-year archives.**
+Imagine you need hourly significant wave height (Hs), peak wave period (Tp), and wind speed at an offshore location in the Natuna Sea, around 4°N, 108°E.
 
-ERA5 gives you that — wrapped inside a global grid:
-**1,440 longitudes × 721 latitudes × tens of thousands of timesteps × multiple variables.**
+Your source data is ERA5, which provides these variables as gridded datasets covering a much larger area. Instead of a simple table containing observations at your location, you're working with multidimensional arrays containing latitude, longitude, and time dimensions.
 
-You want **one longitude. One latitude. All timesteps.**
+For a decade of hourly data, even a relatively small extraction task can involve several gigabytes of data. That longer archive is the motivating scenario, the notebook itself runs on a **2024** sample file (~118 MB) so you can follow every step without a multi-GB download.
 
-That's a tiny fraction of the data.
+But you only need the time series at one location.
 
-The question isn't *"how do I open this file."*
-The question is: **does your code read 0.0001% or 100%?**
+This is where the way you access the dataset becomes important. Loading an entire variable into memory before selecting a location can be unnecessarily expensive, particularly when working with multiple years of data.
 
-Most scripts — including the ones you'll find on Stack Overflow — read 100%.
-Not because the files are too big. Because the **pattern** is wrong.
+Selecting one grid cell is a tiny fraction of the spatial field (on the order of 0.0001% of cells for a single variable on a global grid). That illustrates the *selection* problem, it does **not** mean only 0.0001% of the physical file bytes are necessarily read. NetCDF chunking and compression affect actual disk I/O.
 
-This tutorial teaches you the pattern that's right.
+In this tutorial, we'll explore several approaches to point extraction using xarray, starting with a straightforward method and gradually introducing lazy loading, Dask, and spatial interpolation.
 
 ---
 
 ## What you'll learn
 
-| Topic | What it covers |
+| Topic | What you'll be able to do |
 |---|---|
-| NetCDF data model | Why a grid file has a 3D structure and what that means for memory |
-| Lazy vs eager loading | The single concept that separates fast from slow workflows |
-| `sel` vs `isel` vs `interp` | When to use each — and how to pick indices correctly |
-| Dask chunking | When it helps, when it adds overhead, and how to decide |
-| Post-processing | Wind speed, wind direction, export to CSV |
-| Benchmarks | Time **and** RAM measured across all four methods |
+| NetCDF data model | Understand how gridded metocean data is structured and accessed |
+| Lazy loading | Work with datasets without immediately loading all their contents into memory |
+| `sel`, `isel`, and `interp` | Choose the appropriate method for extracting values at a geographic location |
+| Dask chunking | Process larger datasets using chunked and parallel computation |
+| Post-processing | Derive wind parameters and prepare extracted time series for analysis |
+| Performance benchmarking | Compare execution time and memory usage across different extraction approaches |
 
 ---
 
@@ -135,6 +131,12 @@ Loading the entire cube to get that spike is the mistake most scripts make.
 
 #### 1.2 Lazy vs eager loading
 
+One of the most useful concepts to understand when working with xarray is the difference between lazy and eager loading.
+
+When you open a dataset using `xarray.open_dataset()`, xarray generally reads the dataset metadata first rather than immediately loading all variable values into memory. The actual data is accessed when an operation requires it, such as calling `.compute()` or `.values`.
+
+This allows you to select the location and variables you need before triggering the computation.
+
 | Method | Loads to RAM on open? | When it reads data |
 |---|---|---|
 | `pandas.read_csv` | ✅ Eager — yes | Immediately |
@@ -142,14 +144,19 @@ Loading the entire cube to get that spike is the mistake most scripts make.
 | `xarray` + Dask | 🔵 Lazy + chunked | In parallel blocks, on demand |
 | `netCDF4` raw | ✅ Eager | Immediately |
 
-> **Rule:** For files larger than ~500 MB, always open lazily first — then select,
-> *then* compute.
+A simple way to think about it is:
 
-The library analogy:
+- Opening a dataset is like checking a library catalogue.
+- Selecting a location is like identifying the book and page you need.
+- Calling `.compute()` is like retrieving the actual content.
 
-- Opening the dataset = reading the catalog (instant, a few KB)
-- `.sel()` = bookmarking a page (still lazy — nothing read)
-- `.values` or `.compute()` = physically pulling the book off the shelf
+The advantage is that you can define your extraction workflow first and load the required data only when necessary.
+
+!!! tip "File size alone is not the rule"
+    A common heuristic is to prefer lazy access once files get into the hundreds of megabytes.
+    Treat that as a starting point, not a hard threshold: chunk layout, compression, how many
+    variables you touch, and whether you can subset before `.compute()` all matter more than
+    a single “~500 MB” cutoff.
 
 #### 1.3 `sel` vs `isel` vs `interp`
 
@@ -179,7 +186,7 @@ ts_isel = ds["swh"].isel(latitude=lat_idx, longitude=lon_idx)
 # METHOD 3 — interp: bilinear, for points that sit between grid cells
 ts_interp = ds["swh"].interp(latitude=TARGET_LAT, longitude=TARGET_LON)
 
-# None of these have read a single byte yet — all still lazy
+# None of these have materialised the array yet — all still lazy
 ```
 
 ---
@@ -207,7 +214,9 @@ No Copernicus CDS account is needed to run the tutorial.
 ### Section 3 — Four extraction methods
 
 All four methods extract the same point: **4°N, 108°E**.
-The difference is how much data they read and how efficiently they do it.
+The difference is how you stage the read — and how that shows up in **memory use** versus **bytes actually read from disk**.
+
+Peak RAM is what your process holds after the operation. Disk I/O is what the NetCDF library pulls from the file. With chunked or compressed storage, reading one `(lat, lon)` column can still touch whole chunks, so RAM savings from lazy selection do not always equal a proportional reduction in bytes read. The methods below measure runtime and memory; treat “how much of the file was touched” as a separate, format-dependent question.
 
 #### Method 1 — Naive (the wrong pattern)
 
@@ -235,7 +244,7 @@ ds       = xr.open_dataset(DATA_PATH)          # lazy — reads only the header
 hs_point = ds["swh"].sel(
     latitude=TARGET_LAT, longitude=TARGET_LON,
     method="nearest",
-).compute()                                    # reads only this point's data
+).compute()                                    # materialises only the selected slice
 ```
 
 ```
@@ -244,9 +253,9 @@ Memory used: 35.1 KB
 Time: 0.06s ✅
 ```
 
-**35 KB instead of 53 MB.** Same result.
+**~35 KB of array data in memory instead of ~53 MB for the full variable.** Same result at the point — with the I/O caveat above for chunked files.
 
-#### Method 3 — xarray + Dask (for very large files)
+#### Method 3 — xarray + Dask
 
 ```python
 ds_dask = xr.open_dataset(DATA_PATH, chunks={"time": 500})  # chunked
@@ -259,13 +268,18 @@ hs_dask = ds_dask["swh"].sel(
 Dask extraction: 8784 timesteps in 0.16s
 ```
 
-Dask adds scheduler overhead that shows on small files. On multi-GB files
-across multiple years, it pays off by processing chunks in parallel.
+#### When to use Dask
 
-!!! tip "When to use Dask"
-    - File size > 1 GB
-    - Multi-year or multi-variable analysis
-    - Machine with multiple CPU cores available
+Dask extends this workflow by allowing xarray to process data in smaller chunks.
+
+For a relatively small NetCDF file, using Dask may introduce additional overhead without providing a noticeable performance improvement. However, when working with larger datasets, multiple variables, or longer time periods, chunked processing can help manage memory consumption and make better use of available CPU resources.
+
+The most suitable chunk size depends on the dataset structure, storage format, and operations being performed. It's worth experimenting with different configurations and benchmarking them against your actual workload.
+
+!!! tip "Practical starting points"
+    - Teaching sample (~100 MB): lazy `.sel()` without Dask is usually enough
+    - Multi-GB or multi-year extracts: try Dask with time (or space) chunks sized to your hardware
+    - Always compare against a simple lazy baseline on *your* file — don't assume Dask is faster
 
 #### Method 4 — Bilinear interpolation (when precision matters)
 
@@ -302,7 +316,9 @@ df = add_wind_speed(df)   # adds wind_speed_ms and wind_dir_deg
 
 `extract_point` handles variable renaming, dimension detection, and
 the `.compute()` call. The result is a standard `pandas.DataFrame`
-indexed by UTC datetime.
+indexed by UTC datetime — the same shape you'd feed into a metocean screening
+workflow: monthly climate tables, exceedance curves, weather-window estimates,
+or a first-pass extreme-value check before any certified design study.
 
 #### Available columns after extraction
 
@@ -334,8 +350,10 @@ max      11.642     9.937     2.612    11.098         12.972        359.997
 Missing values: 0 across all columns ✅
 ```
 
-The DataFrame is exported to `natuna_timeseries.csv` — the input file for
-upcoming tutorials on wave statistics and extreme value analysis.
+The DataFrame is exported to `natuna_timeseries.csv`. That CSV is a realistic hand-off
+into downstream analysis: join with vessel limits, compute seasonal percentiles, or
+prototype persistence statistics — then move to dedicated wave-statistics or EVA tools
+when the screening step is done.
 
 #### Quick-look time series plot
 
@@ -349,16 +367,20 @@ for the first three months of 2024 as a visual sanity check.
 ### Section 5 — Benchmark: speed and memory
 
 The benchmark measures **both time and peak RAM** across all four methods — because
-the whole point of lazy loading is saving memory, not just saving time.
+lazy loading is often about memory headroom as much as wall-clock speed.
 
-**5.1 — Quick live demo** on the ~118 MB teaching file (differences are modest on this size).
+**Conditions to keep in mind:**
 
-**5.2 — Pre-computed charts** in `data/benchmark/` from maintainer runs on larger ERA5
-files — learners view PNG/CSV only, no multi-GB download.
+- **5.1 — Live demo** runs on the ~118 MB teaching file in your environment. Numbers
+differ by machine, disk, and library versions; the notebook prints the timings you get.
+- **5.2 — Pre-computed charts** in `data/benchmark/` come from maintainer runs on larger
+ERA5 files. Learners view PNG/CSV only — no multi-GB download. Treat those as
+*representative* results under the conditions documented with the assets, not as a
+guarantee for your hardware.
 
 ![Pre-computed large-file benchmark chart](media/era5_large_benchmark.png)
 
-Representative results on the teaching sample:
+Illustrative results on the teaching sample (order-of-magnitude, not certified timings):
 
 | Method | Time | Peak RAM |
 |---|---|---|
@@ -371,9 +393,10 @@ Exact numbers vary by machine; the notebook prints live timings in Section 5.1.
 
 !!! note "Why the naive method isn't much slower on the sample"
     The sample file is only ~118 MB — it fits in RAM easily.
-    On a real 5 GB multi-year ERA5 file, naive loading takes **60–80×** longer
-    and often kills the process entirely. The lazy pattern scales.
-    See the pre-computed charts in `data/benchmark/` (Section 5.2).
+    On a real multi-year ERA5 file of several gigabytes, naive loading can take far longer
+    and often exhausts memory entirely. The lazy pattern is what scales.
+    See the pre-computed charts in `data/benchmark/` (Section 5.2) for representative
+    large-file behaviour — not a substitute for benchmarking your own workload.
 
 ---
 
@@ -419,6 +442,7 @@ extract_point(nc_path, lat, lon, variables=None, method="nearest",
               chunks=None, rename=DEFAULT_RENAME,
               lat_dim=None, lon_dim=None)
 ```
+
 Opens a NetCDF file lazily, auto-detects lat/lon dimension names, selects or
 interpolates at `(lat, lon)`, computes only the required data, renames columns
 to human-readable names, and returns a `pandas.DataFrame` indexed by UTC datetime.
@@ -426,12 +450,14 @@ to human-readable names, and returns a `pandas.DataFrame` indexed by UTC datetim
 ```python
 add_wind_speed(df, u_col="u10_ms", v_col="v10_ms")
 ```
+
 Adds `wind_speed_ms` (magnitude) and `wind_dir_deg` (meteorological convention,
 clockwise from north) to the DataFrame.
 
 ```python
 quick_stats(df, var)
 ```
+
 Returns mean, std, p50, p90, p95, p99, max, and count for any column —
 the starting point for wave statistics and exceedance analysis.
 
