@@ -12,13 +12,15 @@ search:
 
 ```text
 push to Labs main
-    → MonsunLab workflow (zensical build)
+    → MonsunLab workflow (python scripts/build_site.py → site/ + site/id/)
     → update labs.monsun.io redirect (gh-pages)
     → repository_dispatch labs-updated  ──►  host deploy-labs.yml
-                                              → rebuild Labs @ pinned sha
-                                              → commit labs/ on host main
-                                              → GitHub Pages serves monsun.io/labs/
+                                              → rebuild Labs with scripts/build_site.py
+                                              → commit labs/ (+ labs/id/) on host main
+                                              → GitHub Pages serves monsun.io/labs/ and /labs/id/
 ```
+
+Bilingual details: [I18N.md](../I18N.md). Host must call `python scripts/build_site.py` (see `ops/host-deploy-labs.yml.patch.md`).
 
 Host repository (canonical): `Monsun-Intelligence/Monsun-Intelligence.github.io`  
 (`monsunic/monsunic.github.io` is a rename alias of the same repo.)

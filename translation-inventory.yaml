@@ -1,0 +1,51 @@
+# Translation inventory for Monsun Labs (EN ↔ ID)
+# status: translated | stub | missing | needs-revision
+
+version: 1
+en_root: https://monsun.io/labs/
+id_root: https://monsun.io/labs/id/
+
+pages:
+  - en_path: index.md
+    id_path: index.md
+    status: translated
+    en_updated: "2026-11-29"
+    notes: Home hero and cards
+
+  - en_path: tutorials/index.md
+    id_path: tutorials/index.md
+    status: translated
+    en_updated: "2026-11-29"
+    notes: Tutorials landing table
+
+  - en_path: tutorials/extract-point/index.md
+    id_path: tutorials/extract-point/index.md
+    status: translated
+    en_updated: "2026-11-29"
+    notes: Curated tutorial landing (full ID prose)
+
+  - en_path: tutorials/extract-point/body.md
+    id_path: tutorials/extract-point/body.md
+    status: stub
+    en_updated: "2026-11-29"
+    notes: >-
+      Auto-converted notebook Markdown remains English-sourced.
+      ID page is an explicit stub linking to EN body + Colab.
+
+  - en_path: open-data/index.md
+    id_path: open-data/index.md
+    status: translated
+    en_updated: "2026-11-29"
+    notes: Open data stack reference
+
+  - en_path: community/index.md
+    id_path: community/index.md
+    status: translated
+    en_updated: "2026-11-29"
+    notes: Community / contribute
+
+  - en_path: LICENSE-CONTENT.md
+    id_path: LICENSE-CONTENT.md
+    status: translated
+    en_updated: "2026-11-29"
+    notes: CC-BY 4.0 content license notice
